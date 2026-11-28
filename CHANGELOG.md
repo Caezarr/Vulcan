@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `llms.txt`: index of the docs, protocol and code for AI assistants and LLM crawlers ([llmstxt.org](https://llmstxt.org)).
 - `docs/ARCHITECTURE.md`: roles, phases, messages, gates, failure handling, diagram.
 - Frontmatter on every agent and skill; `scripts/validate-definitions.mjs` checks it and feature specs against the protocol in `CLAUDE.md`.
 - `scripts/validate-messages.mjs`: checks a `messages.jsonl` audit trail (schemas, sequencing, gate respected).

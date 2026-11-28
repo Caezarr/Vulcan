@@ -1,0 +1,30 @@
+# Vulcan
+
+> Feature-shipping orchestrator for Claude Code: spec, architect's plan, parallel domain builders (backend, frontend, API, DB), a review gate with no bypass, then a pull request. Every hand-off is appended to an audit trail that a validator checks. Markdown plus dependency-free Node 20+ scripts, MIT.
+
+The protocol lives in `CLAUDE.md`. Agents exchange typed messages recorded in `workspace/messages.jsonl`; any `blocked` review verdict or a security risk score of 7/10 or more stops the run and writes `block-report.md`. The Shipper stages only the files the experts reported. `npm run check` validates definitions, the example run's audit trail and the test suite offline.
+
+## Docs
+
+- [README](https://github.com/Caezarr/Vulcan/blob/main/README.md): problem, how it works, offline try-out
+- [Architecture](https://github.com/Caezarr/Vulcan/blob/main/docs/ARCHITECTURE.md): roles, phases, message schemas, gates, failure handling
+- [Quickstart](https://github.com/Caezarr/Vulcan/blob/main/docs/QUICKSTART.md)
+- [Operator guide](https://github.com/Caezarr/Vulcan/blob/main/docs/OPERATOR.md)
+- [Index of agents and skills](https://github.com/Caezarr/Vulcan/blob/main/docs/INDEX.md)
+- [Changelog](https://github.com/Caezarr/Vulcan/blob/main/CHANGELOG.md)
+
+## Protocol and agents
+
+- [CLAUDE.md](https://github.com/Caezarr/Vulcan/blob/main/CLAUDE.md): orchestration protocol, the single source of truth
+- [agents/](https://github.com/Caezarr/Vulcan/tree/main/agents): architect, backend, frontend, api, db, reviewer, security, shipper
+- [skills/vulcan.md](https://github.com/Caezarr/Vulcan/blob/main/skills/vulcan.md): entry skill
+- [templates/](https://github.com/Caezarr/Vulcan/tree/main/templates): feature spec templates
+
+## Examples
+
+- [examples/conductor-phase1-run/](https://github.com/Caezarr/Vulcan/tree/main/examples/conductor-phase1-run): a real run with spec, plan, reviews, state and the 13-message audit trail
+
+## Optional
+
+- [Contributing](https://github.com/Caezarr/Vulcan/blob/main/CONTRIBUTING.md)
+- [Security policy](https://github.com/Caezarr/Vulcan/blob/main/SECURITY.md)
