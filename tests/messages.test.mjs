@@ -95,6 +95,18 @@ describe("audit trail validation", () => {
     assert.match(errors, /mixes 2 sessions/);
   });
 
+  it("reports non-array issues/findings and non-object items instead of crashing", () => {
+    const badReview = review("backend");
+    badReview.issues = 5;
+    const badSec = sec();
+    badSec.findings = [null, "oops", { severity: "minor" }];
+    const errors = run(plan(["backend"]), impl("backend"), badReview, badSec).join("\n");
+    assert.match(errors, /REVIEW_RESULT "issues" must be an array/);
+    assert.match(errors, /SECURITY_RESULT findings\[0\] must be an object/);
+    assert.match(errors, /SECURITY_RESULT findings\[1\] must be an object/);
+    assert.doesNotMatch(errors, /invalid severity/);
+  });
+
   it("requires the trail to start with FEATURE_PLAN", () => {
     assert.match(run(impl("backend")).join(), /first message must be FEATURE_PLAN/);
   });

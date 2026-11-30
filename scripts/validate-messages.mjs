@@ -61,8 +61,19 @@ export function validateMessages(entries, schemas) {
     if ("self_assessment" in msg && !ENUMS.self_assessment.includes(msg.self_assessment)) {
       at(line, `invalid self_assessment "${msg.self_assessment}"`);
     }
-    for (const item of [...(msg.issues ?? []), ...(msg.findings ?? [])]) {
-      if (!ENUMS.severity.includes(item.severity)) at(line, `invalid severity "${item.severity}"`);
+    for (const key of ["issues", "findings"]) {
+      if (!(key in msg) || msg[key] === null) continue;
+      if (!Array.isArray(msg[key])) {
+        at(line, `${msg.type} "${key}" must be an array`);
+        continue;
+      }
+      msg[key].forEach((item, i) => {
+        if (item === null || typeof item !== "object" || Array.isArray(item)) {
+          at(line, `${msg.type} ${key}[${i}] must be an object`);
+        } else if (!ENUMS.severity.includes(item.severity)) {
+          at(line, `invalid severity "${item.severity}"`);
+        }
+      });
     }
     if (msg.type === "SECURITY_RESULT" && (typeof msg.risk_score !== "number" || msg.risk_score < 0 || msg.risk_score > 10)) {
       at(line, "risk_score must be a number from 0 to 10");
