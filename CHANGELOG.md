@@ -13,6 +13,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `scripts/validate-messages.mjs`: checks a `messages.jsonl` audit trail (schemas, sequencing, gate respected).
 - `node:test` suite and `npm run check`; CI runs the new validators and tests.
 
+### Fixed
+- `validate-messages.mjs` no longer crashes when `issues`/`findings` is not an array or holds non-object items; it reports them as errors.
+- `validate-messages.mjs` rejects a `FEATURE_PLAN` whose `agents_needed` is not a non-empty array of known experts (a string was silently split into characters).
+- `validate-messages.mjs` flags any message logged after `SHIP_DONE`.
+
 ### Changed
 - README rewritten in English, problem-first, with run and verify sections.
 - `validate-index.sh` matches entries by file path instead of bare name.
