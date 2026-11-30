@@ -2,17 +2,18 @@
 // Validates a Vulcan audit trail (messages.jsonl) against CLAUDE.md:
 //   - every line is a JSON object whose type is in the Message Protocol
 //   - every field shown in the protocol example is present; enums are valid
-//   - one session per file; the run starts with FEATURE_PLAN
+//   - one session per file; the run starts with FEATURE_PLAN, which assigns known experts
 //   - experts and reviewers only report for agents the Architect assigned
 //   - Phase 3 completes before Phase 4: all assigned experts report before any review
 //   - the gate held: SHIP_DONE only after every assigned expert was reviewed and
 //     no reviewer blocked and the security risk score stayed below 7
+//   - SHIP_DONE is final: nothing (not even a second SHIP_DONE) may follow it
 //
 // Usage: node scripts/validate-messages.mjs <messages.jsonl> [more.jsonl ...]
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ENUMS, SECURITY_BLOCK_THRESHOLD, loadProtocol } from "./lib/protocol.mjs";
+import { ENUMS, EXPERTS, SECURITY_BLOCK_THRESHOLD, loadProtocol } from "./lib/protocol.mjs";
 
 /** Parse JSONL text into { messages, errors }. Blank lines are ignored. */
 export function parseJsonl(text) {
@@ -61,8 +62,19 @@ export function validateMessages(entries, schemas) {
     if ("self_assessment" in msg && !ENUMS.self_assessment.includes(msg.self_assessment)) {
       at(line, `invalid self_assessment "${msg.self_assessment}"`);
     }
-    for (const item of [...(msg.issues ?? []), ...(msg.findings ?? [])]) {
-      if (!ENUMS.severity.includes(item.severity)) at(line, `invalid severity "${item.severity}"`);
+    for (const key of ["issues", "findings"]) {
+      if (!(key in msg) || msg[key] === null) continue;
+      if (!Array.isArray(msg[key])) {
+        at(line, `${msg.type} "${key}" must be an array`);
+        continue;
+      }
+      msg[key].forEach((item, i) => {
+        if (item === null || typeof item !== "object" || Array.isArray(item)) {
+          at(line, `${msg.type} ${key}[${i}] must be an object`);
+        } else if (!ENUMS.severity.includes(item.severity)) {
+          at(line, `invalid severity "${item.severity}"`);
+        }
+      });
     }
     if (msg.type === "SECURITY_RESULT" && (typeof msg.risk_score !== "number" || msg.risk_score < 0 || msg.risk_score > 10)) {
       at(line, "risk_score must be a number from 0 to 10");
@@ -78,14 +90,26 @@ export function validateMessages(entries, schemas) {
     at(first.line, `first message must be FEATURE_PLAN, got ${first.msg.type}`);
     return errors;
   }
-  const assigned = new Set(first.msg.agents_needed ?? []);
+  const needed = first.msg.agents_needed;
+  if (!Array.isArray(needed) || needed.length === 0) {
+    at(first.line, "FEATURE_PLAN agents_needed must be a non-empty array of experts");
+  } else {
+    for (const a of needed) if (!EXPERTS.includes(a)) at(first.line, `FEATURE_PLAN assigns unknown expert "${a}" (expected one of ${EXPERTS.join(", ")})`);
+  }
+  // A string here would otherwise become a Set of its characters.
+  const assigned = new Set(Array.isArray(needed) ? needed : []);
   const implemented = new Set();
   const reviewed = new Set();
   const reviews = [];
   const security = [];
   let reviewStarted = false;
+  let shipped = false;
 
   for (const { line, msg } of entries.slice(1)) {
+    if (shipped) {
+      at(line, `${msg.type} after SHIP_DONE (SHIP_DONE must be the last message)`);
+      continue;
+    }
     switch (msg.type) {
       case "FEATURE_PLAN":
         at(line, "FEATURE_PLAN may only appear once, as the first message");
@@ -115,6 +139,7 @@ export function validateMessages(entries, schemas) {
         if (unreviewed.length) at(line, `SHIP_DONE before review of: ${unreviewed.join(", ")}`);
         const gate = gateDecision(reviews, security);
         if (!gate.ship) at(line, `SHIP_DONE despite a closed gate (blocked by ${gate.blockedBy.join(", ")})`);
+        shipped = true;
         break;
       }
     }

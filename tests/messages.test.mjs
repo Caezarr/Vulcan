@@ -73,6 +73,13 @@ describe("audit trail validation", () => {
     assert.match(errors.join(), /SHIP_DONE before review of: frontend/);
   });
 
+  it("flags anything logged after SHIP_DONE", () => {
+    const errors = run(plan(["backend"]), impl("backend"), review("backend"), ship(), review("backend", "blocked"), ship());
+    assert.equal(errors.length, 2);
+    assert.match(errors[0], /^line 5: REVIEW_RESULT after SHIP_DONE/);
+    assert.match(errors[1], /^line 6: SHIP_DONE after SHIP_DONE/);
+  });
+
   it("flags reviews that start before all experts reported", () => {
     const errors = run(plan(), impl("backend"), review("backend"), impl("frontend"));
     assert.match(errors.join("\n"), /review started before experts reported: frontend/);
@@ -93,6 +100,25 @@ describe("audit trail validation", () => {
     assert.match(errors, /invalid self_assessment "great"/);
     assert.match(errors, /unknown message type "HELLO"/);
     assert.match(errors, /mixes 2 sessions/);
+  });
+
+  it("reports non-array issues/findings and non-object items instead of crashing", () => {
+    const badReview = review("backend");
+    badReview.issues = 5;
+    const badSec = sec();
+    badSec.findings = [null, "oops", { severity: "minor" }];
+    const errors = run(plan(["backend"]), impl("backend"), badReview, badSec).join("\n");
+    assert.match(errors, /REVIEW_RESULT "issues" must be an array/);
+    assert.match(errors, /SECURITY_RESULT findings\[0\] must be an object/);
+    assert.match(errors, /SECURITY_RESULT findings\[1\] must be an object/);
+    assert.doesNotMatch(errors, /invalid severity/);
+  });
+
+  it("requires agents_needed to be a non-empty list of known experts", () => {
+    assert.match(run(plan("backend"), impl("b")).join("\n"), /agents_needed must be a non-empty array/);
+    assert.match(run(plan("backend"), impl("b")).join("\n"), /unassigned agent "b"/);
+    assert.match(run(plan([])).join(), /agents_needed must be a non-empty array/);
+    assert.match(run(plan(["backend", "mobile"])).join(), /unknown expert "mobile"/);
   });
 
   it("requires the trail to start with FEATURE_PLAN", () => {
