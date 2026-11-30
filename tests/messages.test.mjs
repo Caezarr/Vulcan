@@ -73,6 +73,13 @@ describe("audit trail validation", () => {
     assert.match(errors.join(), /SHIP_DONE before review of: frontend/);
   });
 
+  it("flags anything logged after SHIP_DONE", () => {
+    const errors = run(plan(["backend"]), impl("backend"), review("backend"), ship(), review("backend", "blocked"), ship());
+    assert.equal(errors.length, 2);
+    assert.match(errors[0], /^line 5: REVIEW_RESULT after SHIP_DONE/);
+    assert.match(errors[1], /^line 6: SHIP_DONE after SHIP_DONE/);
+  });
+
   it("flags reviews that start before all experts reported", () => {
     const errors = run(plan(), impl("backend"), review("backend"), impl("frontend"));
     assert.match(errors.join("\n"), /review started before experts reported: frontend/);

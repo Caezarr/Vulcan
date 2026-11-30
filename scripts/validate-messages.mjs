@@ -7,6 +7,7 @@
 //   - Phase 3 completes before Phase 4: all assigned experts report before any review
 //   - the gate held: SHIP_DONE only after every assigned expert was reviewed and
 //     no reviewer blocked and the security risk score stayed below 7
+//   - SHIP_DONE is final: nothing (not even a second SHIP_DONE) may follow it
 //
 // Usage: node scripts/validate-messages.mjs <messages.jsonl> [more.jsonl ...]
 import { readFileSync } from "node:fs";
@@ -102,8 +103,13 @@ export function validateMessages(entries, schemas) {
   const reviews = [];
   const security = [];
   let reviewStarted = false;
+  let shipped = false;
 
   for (const { line, msg } of entries.slice(1)) {
+    if (shipped) {
+      at(line, `${msg.type} after SHIP_DONE (SHIP_DONE must be the last message)`);
+      continue;
+    }
     switch (msg.type) {
       case "FEATURE_PLAN":
         at(line, "FEATURE_PLAN may only appear once, as the first message");
@@ -133,6 +139,7 @@ export function validateMessages(entries, schemas) {
         if (unreviewed.length) at(line, `SHIP_DONE before review of: ${unreviewed.join(", ")}`);
         const gate = gateDecision(reviews, security);
         if (!gate.ship) at(line, `SHIP_DONE despite a closed gate (blocked by ${gate.blockedBy.join(", ")})`);
+        shipped = true;
         break;
       }
     }
