@@ -107,6 +107,13 @@ describe("audit trail validation", () => {
     assert.doesNotMatch(errors, /invalid severity/);
   });
 
+  it("requires agents_needed to be a non-empty list of known experts", () => {
+    assert.match(run(plan("backend"), impl("b")).join("\n"), /agents_needed must be a non-empty array/);
+    assert.match(run(plan("backend"), impl("b")).join("\n"), /unassigned agent "b"/);
+    assert.match(run(plan([])).join(), /agents_needed must be a non-empty array/);
+    assert.match(run(plan(["backend", "mobile"])).join(), /unknown expert "mobile"/);
+  });
+
   it("requires the trail to start with FEATURE_PLAN", () => {
     assert.match(run(impl("backend")).join(), /first message must be FEATURE_PLAN/);
   });

@@ -2,7 +2,7 @@
 // Validates a Vulcan audit trail (messages.jsonl) against CLAUDE.md:
 //   - every line is a JSON object whose type is in the Message Protocol
 //   - every field shown in the protocol example is present; enums are valid
-//   - one session per file; the run starts with FEATURE_PLAN
+//   - one session per file; the run starts with FEATURE_PLAN, which assigns known experts
 //   - experts and reviewers only report for agents the Architect assigned
 //   - Phase 3 completes before Phase 4: all assigned experts report before any review
 //   - the gate held: SHIP_DONE only after every assigned expert was reviewed and
@@ -12,7 +12,7 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ENUMS, SECURITY_BLOCK_THRESHOLD, loadProtocol } from "./lib/protocol.mjs";
+import { ENUMS, EXPERTS, SECURITY_BLOCK_THRESHOLD, loadProtocol } from "./lib/protocol.mjs";
 
 /** Parse JSONL text into { messages, errors }. Blank lines are ignored. */
 export function parseJsonl(text) {
@@ -89,7 +89,14 @@ export function validateMessages(entries, schemas) {
     at(first.line, `first message must be FEATURE_PLAN, got ${first.msg.type}`);
     return errors;
   }
-  const assigned = new Set(first.msg.agents_needed ?? []);
+  const needed = first.msg.agents_needed;
+  if (!Array.isArray(needed) || needed.length === 0) {
+    at(first.line, "FEATURE_PLAN agents_needed must be a non-empty array of experts");
+  } else {
+    for (const a of needed) if (!EXPERTS.includes(a)) at(first.line, `FEATURE_PLAN assigns unknown expert "${a}" (expected one of ${EXPERTS.join(", ")})`);
+  }
+  // A string here would otherwise become a Set of its characters.
+  const assigned = new Set(Array.isArray(needed) ? needed : []);
   const implemented = new Set();
   const reviewed = new Set();
   const reviews = [];
