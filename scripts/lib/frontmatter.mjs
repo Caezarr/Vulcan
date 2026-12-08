@@ -2,12 +2,34 @@
 // Supports the subset the repo uses: `key: value`, quoted strings, `# comments`,
 // inline lists `[a, "b"]`, booleans, integers, and one level of nested maps.
 
+// Split an inline list on commas that are not inside quotes: [a, "b, c"] -> 2 items.
+function splitList(inner) {
+  const items = [];
+  let cur = "";
+  let quote = null;
+  for (const ch of inner) {
+    if (quote) {
+      if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === ",") {
+      items.push(cur);
+      cur = "";
+      continue;
+    }
+    cur += ch;
+  }
+  if (quote) throw new Error(`unterminated quote in list: [${inner}]`);
+  items.push(cur);
+  return items;
+}
+
 function scalar(raw) {
   let v = raw.trim();
   if (!v.startsWith('"') && !v.startsWith("'")) v = v.replace(/\s+#.*$/, "").trim();
   if (v.startsWith("[") && v.endsWith("]")) {
     const inner = v.slice(1, -1).trim();
-    return inner ? inner.split(",").map((x) => scalar(x)) : [];
+    return inner ? splitList(inner).map((x) => scalar(x)) : [];
   }
   if (/^"(.*)"$/.test(v) || /^'(.*)'$/.test(v)) return v.slice(1, -1);
   if (v === "true") return true;

@@ -27,6 +27,12 @@ describe("frontmatter parser", () => {
     assert.equal(body, "# Body\n");
   });
 
+  it("keeps commas inside quoted list items", () => {
+    const { data } = parseFrontmatter('---\ntags: ["a, b", c, \'d,e\']\n---\n');
+    assert.deepEqual(data.tags, ["a, b", "c", "d,e"]);
+    assert.throws(() => parseFrontmatter('---\ntags: ["a, b]\n---\n'), /unterminated quote/);
+  });
+
   it("returns null data when there is no frontmatter", () => {
     assert.equal(parseFrontmatter("# Just a heading\n").data, null);
   });
