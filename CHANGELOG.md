@@ -17,6 +17,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `validate-messages.mjs` no longer crashes when `issues`/`findings` is not an array or holds non-object items; it reports them as errors.
 - `validate-messages.mjs` rejects a `FEATURE_PLAN` whose `agents_needed` is not a non-empty array of known experts (a string was silently split into characters).
 - `validate-messages.mjs` flags any message logged after `SHIP_DONE`.
+- `validate-definitions.mjs` reports a malformed agent frontmatter instead of crashing the whole run.
+- Frontmatter parser keeps commas inside quoted list items (`["a, b"]` is one item) and reports unterminated quotes.
+- Frontmatter parser rejects duplicate and empty keys instead of silently keeping the last value.
+- `validate-messages.mjs` fails an empty `messages.jsonl` (it used to pass with 0 messages) and reports a missing file instead of throwing.
 
 ### Changed
 - README rewritten in English, problem-first, with run and verify sections.

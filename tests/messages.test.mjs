@@ -121,6 +121,13 @@ describe("audit trail validation", () => {
     assert.match(run(plan(["backend", "mobile"])).join(), /unknown expert "mobile"/);
   });
 
+  it("rejects an empty trail and reports an unreadable file instead of crashing", () => {
+    assert.match(run().join(), /audit trail is empty/);
+    const { count, errors } = validateFile(join(ROOT, "examples", "no-such-run", "messages.jsonl"), ROOT);
+    assert.equal(count, 0);
+    assert.match(errors.join(), /cannot read file \(ENOENT\)/);
+  });
+
   it("requires the trail to start with FEATURE_PLAN", () => {
     assert.match(run(impl("backend")).join(), /first message must be FEATURE_PLAN/);
   });

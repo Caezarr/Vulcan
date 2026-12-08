@@ -1,5 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseFrontmatter } from "../scripts/lib/frontmatter.mjs";
@@ -23,6 +25,18 @@ describe("frontmatter parser", () => {
       stack: { db: "sqlite" },
     });
     assert.equal(body, "# Body\n");
+  });
+
+  it("keeps commas inside quoted list items", () => {
+    const { data } = parseFrontmatter('---\ntags: ["a, b", c, \'d,e\']\n---\n');
+    assert.deepEqual(data.tags, ["a, b", "c", "d,e"]);
+    assert.throws(() => parseFrontmatter('---\ntags: ["a, b]\n---\n'), /unterminated quote/);
+  });
+
+  it("rejects duplicate and empty keys instead of overwriting", () => {
+    assert.throws(() => parseFrontmatter("---\nphase: 1\nphase: 2\n---\n"), /duplicate key "phase"/);
+    assert.throws(() => parseFrontmatter("---\nstack:\n  db: a\n  db: b\n---\n"), /duplicate key "stack.db"/);
+    assert.throws(() => parseFrontmatter("---\n: oops\n---\n"), /empty key/);
   });
 
   it("returns null data when there is no frontmatter", () => {
@@ -87,5 +101,19 @@ describe("repository", () => {
     assert.deepEqual(errors, []);
     assert.equal(counts.agents, 8);
     assert.equal(counts.messageTypes, 5);
+  });
+
+  it("reports a malformed agent frontmatter instead of crashing", () => {
+    const tmp = mkdtempSync(join(tmpdir(), "vulcan-"));
+    try {
+      for (const p of ["CLAUDE.md", "agents", "skills", "templates", "examples", "features"]) {
+        cpSync(join(ROOT, p), join(tmp, p), { recursive: true });
+      }
+      writeFileSync(join(tmp, "agents", "backend.md"), "---\nname backend\n---\n# Backend\n");
+      const { errors } = validateRepo(tmp);
+      assert.ok(errors.some((e) => /agents\/backend\.md: malformed frontmatter line/.test(e)), errors.join("\n"));
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });

@@ -7,6 +7,7 @@
 //   - Phase 3 completes before Phase 4: all assigned experts report before any review
 //   - the gate held: SHIP_DONE only after every assigned expert was reviewed and
 //     no reviewer blocked and the security risk score stayed below 7
+//   - the trail is not empty and the file is readable (reported, never a crash)
 //   - SHIP_DONE is final: nothing (not even a second SHIP_DONE) may follow it
 //
 // Usage: node scripts/validate-messages.mjs <messages.jsonl> [more.jsonl ...]
@@ -48,7 +49,8 @@ export function gateDecision(reviews, securityResults) {
 export function validateMessages(entries, schemas) {
   const errors = [];
   const at = (line, m) => errors.push(`line ${line}: ${m}`);
-  if (entries.length === 0) return errors;
+  // An empty trail would otherwise "conform" with 0 messages.
+  if (entries.length === 0) return ["audit trail is empty: expected at least a FEATURE_PLAN"];
 
   // Per-message shape.
   for (const { line, msg } of entries) {
@@ -149,7 +151,13 @@ export function validateMessages(entries, schemas) {
 
 export function validateFile(path, root) {
   const { schemas } = loadProtocol(root);
-  const { messages, errors } = parseJsonl(readFileSync(path, "utf8"));
+  let text;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch (e) {
+    return { count: 0, errors: [`cannot read file (${e.code ?? e.message})`] };
+  }
+  const { messages, errors } = parseJsonl(text);
   return { count: messages.length, errors: [...errors, ...validateMessages(messages, schemas)] };
 }
 

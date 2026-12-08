@@ -117,7 +117,14 @@ export function validateRepo(root) {
     const source = readFileSync(file, "utf8");
     const rel = relative(root, file);
     errors.push(...lintDefinition({ file: rel, kind: "agent", source, messageTypes }));
-    agents[basename(file, ".md")] = parseFrontmatter(source).data ?? {};
+    // lintDefinition already reported a malformed block; don't let it crash the run.
+    let fm = null;
+    try {
+      fm = parseFrontmatter(source).data;
+    } catch {
+      // reported above
+    }
+    agents[basename(file, ".md")] = fm ?? {};
   }
   for (const file of mdFiles(join(root, "skills"))) {
     const rel = relative(root, file);
