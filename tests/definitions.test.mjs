@@ -33,6 +33,12 @@ describe("frontmatter parser", () => {
     assert.throws(() => parseFrontmatter('---\ntags: ["a, b]\n---\n'), /unterminated quote/);
   });
 
+  it("rejects duplicate and empty keys instead of overwriting", () => {
+    assert.throws(() => parseFrontmatter("---\nphase: 1\nphase: 2\n---\n"), /duplicate key "phase"/);
+    assert.throws(() => parseFrontmatter("---\nstack:\n  db: a\n  db: b\n---\n"), /duplicate key "stack.db"/);
+    assert.throws(() => parseFrontmatter("---\n: oops\n---\n"), /empty key/);
+  });
+
   it("returns null data when there is no frontmatter", () => {
     assert.equal(parseFrontmatter("# Just a heading\n").data, null);
   });

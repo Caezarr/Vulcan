@@ -51,11 +51,15 @@ export function parseFrontmatter(source) {
     if (idx < 0) throw new Error(`malformed frontmatter line: "${line}"`);
     const key = line.slice(0, idx).trim();
     const rest = line.slice(idx + 1);
+    if (!key) throw new Error(`empty key in frontmatter line: "${line}"`);
     if (nested) {
       if (!parent) throw new Error(`indented key "${key}" without a parent`);
+      if (Object.hasOwn(data[parent], key)) throw new Error(`duplicate key "${parent}.${key}"`);
       data[parent][key] = scalar(rest);
       continue;
     }
+    // A repeated key used to silently overwrite the first value.
+    if (Object.hasOwn(data, key)) throw new Error(`duplicate key "${key}"`);
     if (rest.trim() === "" || rest.trim().startsWith("#")) {
       data[key] = {};
       parent = key;
