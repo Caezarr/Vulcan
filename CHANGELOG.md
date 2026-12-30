@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 - Frontmatter and JSONL parsers ignore a leading UTF-8 BOM, so specs and audit trails saved from Windows editors still parse.
+- Feature-spec lint rejects empty or non-string required fields (`title: ""`, `feature: 123`, a bare `feature:` map) instead of treating them as present.
 - `validate-messages.mjs` no longer crashes when `issues`/`findings` is not an array or holds non-object items; it reports them as errors.
 - `validate-messages.mjs` rejects a `FEATURE_PLAN` whose `agents_needed` is not a non-empty array of known experts (a string was silently split into characters).
 - `validate-messages.mjs` flags any message logged after `SHIP_DONE`.

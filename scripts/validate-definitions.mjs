@@ -86,7 +86,13 @@ export function lintFeatureSpec({ file, source, isTemplate }) {
   for (const k of ["feature", "title", "status", "priority", "target_dir", "stack", "skip_agents", "requires_security_review"]) {
     if (fm[k] === undefined) err(`missing required field "${k}"`);
   }
-  if (typeof fm.feature === "string" && !KEBAB.test(fm.feature)) err(`feature "${fm.feature}" must be kebab-case`);
+  // Empty `feature:` becomes a nested map; unquoted digits become numbers; `title: ""` is a blank string.
+  // Those used to pass the undefined-check and skip the kebab-case rule.
+  for (const k of ["feature", "title", "status", "priority", "target_dir"]) {
+    if (fm[k] === undefined) continue;
+    if (typeof fm[k] !== "string" || fm[k].trim() === "") err(`"${k}" must be a non-empty string`);
+  }
+  if (typeof fm.feature === "string" && fm.feature.trim() !== "" && !KEBAB.test(fm.feature)) err(`feature "${fm.feature}" must be kebab-case`);
   if (fm.status !== undefined && !FEATURE_STATUS.includes(fm.status)) err(`status must be one of ${FEATURE_STATUS.join(" | ")}`);
   if (fm.priority !== undefined && !FEATURE_PRIORITY.includes(fm.priority)) err(`priority must be one of ${FEATURE_PRIORITY.join(" | ")}`);
   if (fm.stack !== undefined) {

@@ -101,6 +101,21 @@ describe("feature spec lint", () => {
     assert.match(errors, /machine-specific absolute path/);
     assert.match(errors, /requires_security_review must be true or false/);
   });
+
+  it("rejects empty or non-string required fields", () => {
+    const emptyTitle = lintFeatureSpec({ file: "f.md", source: spec().replace('title: "Dark mode"', 'title: ""'), isTemplate: false }).join("\n");
+    assert.match(emptyTitle, /"title" must be a non-empty string/);
+
+    const numericFeature = lintFeatureSpec({ file: "f.md", source: spec().replace("feature: dark-mode", "feature: 123"), isTemplate: false }).join("\n");
+    assert.match(numericFeature, /"feature" must be a non-empty string/);
+
+    const mapFeature = lintFeatureSpec({
+      file: "f.md",
+      source: spec().replace("feature: dark-mode", "feature:"),
+      isTemplate: false,
+    }).join("\n");
+    assert.match(mapFeature, /"feature" must be a non-empty string/);
+  });
 });
 
 describe("repository", () => {
