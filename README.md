@@ -43,8 +43,8 @@ Expected output (excerpt):
 ✅ SUCCESS: All skills and agents are indexed in docs/INDEX.md
 ✓ 8 agents, 1 skill(s), 2 feature spec(s) valid against 5 protocol message types
 ✓ examples/conductor-phase1-run/messages.jsonl: 13 messages conform to the protocol
-# tests 25
-# pass 25
+# tests 39
+# pass 39
 # fail 0
 ```
 
@@ -105,7 +105,7 @@ The orchestrator never edits the target project; it writes only `state.md`, `mes
 | `npm run validate:index` | every agent and skill file is listed by path in [docs/INDEX.md](docs/INDEX.md) |
 | `npm run validate:definitions` | agent, skill and feature-spec frontmatter is consistent with the 5 message types parsed from `CLAUDE.md`; every type has an emitter and appears in that agent's output contract |
 | `npm run validate:messages` | the sample trail follows the protocol: schema per type, one session, `FEATURE_PLAN` first, only assigned agents report or are reviewed, every expert reports before review, `SHIP_DONE` only after a passed gate |
-| `npm test` | 25 `node:test` cases for the parser, lint rules, gate decision and audit-trail invariants |
+| `npm test` | 39 `node:test` cases for the parser, lint rules, CLI, gate decision and audit-trail invariants |
 | [CI](.github/workflows/validate-index.yml) | runs all of the above on every pull request |
 
 ## Limits and status

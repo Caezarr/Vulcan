@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -41,6 +42,14 @@ describe("frontmatter parser", () => {
 
   it("returns null data when there is no frontmatter", () => {
     assert.equal(parseFrontmatter("# Just a heading\n").data, null);
+  });
+
+  it("parses a file that starts with a UTF-8 BOM", () => {
+    const { data, body } = parseFrontmatter("\uFEFF---\ntitle: Hello\n---\n# Body\n");
+    assert.equal(data.title, "Hello");
+    assert.equal(body, "# Body\n");
+    const crlf = parseFrontmatter("\uFEFF---\r\ntitle: Hello\r\n---\r\n# Body\r\n");
+    assert.equal(crlf.data.title, "Hello");
   });
 });
 
@@ -93,6 +102,21 @@ describe("feature spec lint", () => {
     assert.match(errors, /machine-specific absolute path/);
     assert.match(errors, /requires_security_review must be true or false/);
   });
+
+  it("rejects empty or non-string required fields", () => {
+    const emptyTitle = lintFeatureSpec({ file: "f.md", source: spec().replace('title: "Dark mode"', 'title: ""'), isTemplate: false }).join("\n");
+    assert.match(emptyTitle, /"title" must be a non-empty string/);
+
+    const numericFeature = lintFeatureSpec({ file: "f.md", source: spec().replace("feature: dark-mode", "feature: 123"), isTemplate: false }).join("\n");
+    assert.match(numericFeature, /"feature" must be a non-empty string/);
+
+    const mapFeature = lintFeatureSpec({
+      file: "f.md",
+      source: spec().replace("feature: dark-mode", "feature:"),
+      isTemplate: false,
+    }).join("\n");
+    assert.match(mapFeature, /"feature" must be a non-empty string/);
+  });
 });
 
 describe("repository", () => {
@@ -101,6 +125,22 @@ describe("repository", () => {
     assert.deepEqual(errors, []);
     assert.equal(counts.agents, 8);
     assert.equal(counts.messageTypes, 5);
+  });
+
+  it("exits 2 with a clear error when the repo root is missing or not a directory", () => {
+    const script = join(ROOT, "scripts", "validate-definitions.mjs");
+    const missing = spawnSync(process.execPath, [script, join(ROOT, "no-such-vulcan-root")], { encoding: "utf8" });
+    assert.equal(missing.status, 2);
+    assert.match(missing.stderr, /cannot open repo root/);
+    assert.doesNotMatch(missing.stderr, /Error: ENOENT/);
+
+    const extra = spawnSync(process.execPath, [script, ROOT, "bonus"], { encoding: "utf8" });
+    assert.equal(extra.status, 2);
+    assert.match(extra.stderr, /usage:/);
+
+    const asFile = spawnSync(process.execPath, [script, join(ROOT, "CLAUDE.md")], { encoding: "utf8" });
+    assert.equal(asFile.status, 2);
+    assert.match(asFile.stderr, /cannot open repo root/);
   });
 
   it("reports a malformed agent frontmatter instead of crashing", () => {

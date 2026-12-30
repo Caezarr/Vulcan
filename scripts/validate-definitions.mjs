@@ -6,7 +6,7 @@
 // and cross-checks them against the message protocol in CLAUDE.md.
 //
 // Usage: node scripts/validate-definitions.mjs [repoRoot]
-import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseFrontmatter } from "./lib/frontmatter.mjs";
@@ -86,7 +86,13 @@ export function lintFeatureSpec({ file, source, isTemplate }) {
   for (const k of ["feature", "title", "status", "priority", "target_dir", "stack", "skip_agents", "requires_security_review"]) {
     if (fm[k] === undefined) err(`missing required field "${k}"`);
   }
-  if (typeof fm.feature === "string" && !KEBAB.test(fm.feature)) err(`feature "${fm.feature}" must be kebab-case`);
+  // Empty `feature:` becomes a nested map; unquoted digits become numbers; `title: ""` is a blank string.
+  // Those used to pass the undefined-check and skip the kebab-case rule.
+  for (const k of ["feature", "title", "status", "priority", "target_dir"]) {
+    if (fm[k] === undefined) continue;
+    if (typeof fm[k] !== "string" || fm[k].trim() === "") err(`"${k}" must be a non-empty string`);
+  }
+  if (typeof fm.feature === "string" && fm.feature.trim() !== "" && !KEBAB.test(fm.feature)) err(`feature "${fm.feature}" must be kebab-case`);
   if (fm.status !== undefined && !FEATURE_STATUS.includes(fm.status)) err(`status must be one of ${FEATURE_STATUS.join(" | ")}`);
   if (fm.priority !== undefined && !FEATURE_PRIORITY.includes(fm.priority)) err(`priority must be one of ${FEATURE_PRIORITY.join(" | ")}`);
   if (fm.stack !== undefined) {
@@ -155,8 +161,25 @@ export function validateRepo(root) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const root = resolve(process.argv[2] ?? join(fileURLToPath(import.meta.url), "..", ".."));
-  const { errors, counts } = validateRepo(root);
+  const usage = "usage: node scripts/validate-definitions.mjs [repoRoot]";
+  const args = process.argv.slice(2);
+  if (args.length > 1 || args.some((a) => a.startsWith("-"))) {
+    console.error(usage);
+    process.exit(2);
+  }
+  const root = resolve(args[0] ?? join(fileURLToPath(import.meta.url), "..", ".."));
+  if (!existsSync(root) || !statSync(root).isDirectory()) {
+    console.error(`✗ cannot open repo root: ${root}`);
+    process.exit(2);
+  }
+  let result;
+  try {
+    result = validateRepo(root);
+  } catch (e) {
+    console.error(`✗ ${e.message}`);
+    process.exit(1);
+  }
+  const { errors, counts } = result;
   if (errors.length) {
     for (const e of errors) console.error(`✗ ${e}`);
     console.error(`\n${errors.length} problem(s) found.`);

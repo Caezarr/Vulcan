@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadProtocol } from "../scripts/lib/protocol.mjs";
@@ -73,6 +74,21 @@ describe("audit trail validation", () => {
     assert.match(errors.join(), /SHIP_DONE before review of: frontend/);
   });
 
+  it("flags SHIP_DONE when an assigned expert never reported IMPLEMENTATION_DONE", () => {
+    const errors = run(plan(), impl("backend"), review("backend"), review("frontend"), ship()).join("\n");
+    assert.match(errors, /review started before experts reported: frontend/);
+    assert.match(errors, /SHIP_DONE before implementation of: frontend/);
+  });
+
+  it("rejects non-array builder file lists instead of treating them as present", () => {
+    const bad = impl("backend");
+    bad.files_created = "oops.txt";
+    bad.files_modified = null;
+    const errors = run(plan(["backend"]), bad, review("backend"), ship()).join("\n");
+    assert.match(errors, /IMPLEMENTATION_DONE "files_created" must be an array of strings/);
+    assert.match(errors, /IMPLEMENTATION_DONE "files_modified" must be an array of strings/);
+  });
+
   it("flags anything logged after SHIP_DONE", () => {
     const errors = run(plan(["backend"]), impl("backend"), review("backend"), ship(), review("backend", "blocked"), ship());
     assert.equal(errors.length, 2);
@@ -137,6 +153,28 @@ describe("audit trail validation", () => {
     assert.equal(messages.length, 1);
     assert.equal(errors.length, 2);
     assert.match(errors[0], /^line 3:/);
+  });
+
+  it("strips a leading UTF-8 BOM so the first record still parses", () => {
+    const { messages, errors } = parseJsonl('\uFEFF{"type":"FEATURE_PLAN","session":"s"}\n{"type":"SHIP_DONE"}\n');
+    assert.deepEqual(errors, []);
+    assert.equal(messages.length, 2);
+    assert.equal(messages[0].msg.type, "FEATURE_PLAN");
+    assert.equal(messages[0].line, 1);
+  });
+});
+
+describe("CLI", () => {
+  it("exits 2 on missing files or unknown flags instead of treating flags as paths", () => {
+    const script = join(ROOT, "scripts", "validate-messages.mjs");
+    const none = spawnSync(process.execPath, [script], { encoding: "utf8" });
+    assert.equal(none.status, 2);
+    assert.match(none.stderr, /usage:/);
+
+    const flag = spawnSync(process.execPath, [script, "--help"], { encoding: "utf8" });
+    assert.equal(flag.status, 2);
+    assert.match(flag.stderr, /usage:/);
+    assert.doesNotMatch(flag.stderr, /cannot read file/);
   });
 });
 
