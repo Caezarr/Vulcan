@@ -6,7 +6,7 @@
 // and cross-checks them against the message protocol in CLAUDE.md.
 //
 // Usage: node scripts/validate-definitions.mjs [repoRoot]
-import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseFrontmatter } from "./lib/frontmatter.mjs";
@@ -161,8 +161,25 @@ export function validateRepo(root) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const root = resolve(process.argv[2] ?? join(fileURLToPath(import.meta.url), "..", ".."));
-  const { errors, counts } = validateRepo(root);
+  const usage = "usage: node scripts/validate-definitions.mjs [repoRoot]";
+  const args = process.argv.slice(2);
+  if (args.length > 1 || args.some((a) => a.startsWith("-"))) {
+    console.error(usage);
+    process.exit(2);
+  }
+  const root = resolve(args[0] ?? join(fileURLToPath(import.meta.url), "..", ".."));
+  if (!existsSync(root) || !statSync(root).isDirectory()) {
+    console.error(`✗ cannot open repo root: ${root}`);
+    process.exit(2);
+  }
+  let result;
+  try {
+    result = validateRepo(root);
+  } catch (e) {
+    console.error(`✗ ${e.message}`);
+    process.exit(1);
+  }
+  const { errors, counts } = result;
   if (errors.length) {
     for (const e of errors) console.error(`✗ ${e}`);
     console.error(`\n${errors.length} problem(s) found.`);

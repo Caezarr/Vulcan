@@ -166,7 +166,7 @@ export function validateFile(path, root) {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = resolve(join(fileURLToPath(import.meta.url), "..", ".."));
   const files = process.argv.slice(2);
-  if (files.length === 0) {
+  if (files.length === 0 || files.some((f) => f.startsWith("-"))) {
     console.error("usage: node scripts/validate-messages.mjs <messages.jsonl> [...]");
     process.exit(2);
   }

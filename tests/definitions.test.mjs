@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -124,6 +125,22 @@ describe("repository", () => {
     assert.deepEqual(errors, []);
     assert.equal(counts.agents, 8);
     assert.equal(counts.messageTypes, 5);
+  });
+
+  it("exits 2 with a clear error when the repo root is missing or not a directory", () => {
+    const script = join(ROOT, "scripts", "validate-definitions.mjs");
+    const missing = spawnSync(process.execPath, [script, join(ROOT, "no-such-vulcan-root")], { encoding: "utf8" });
+    assert.equal(missing.status, 2);
+    assert.match(missing.stderr, /cannot open repo root/);
+    assert.doesNotMatch(missing.stderr, /Error: ENOENT/);
+
+    const extra = spawnSync(process.execPath, [script, ROOT, "bonus"], { encoding: "utf8" });
+    assert.equal(extra.status, 2);
+    assert.match(extra.stderr, /usage:/);
+
+    const asFile = spawnSync(process.execPath, [script, join(ROOT, "CLAUDE.md")], { encoding: "utf8" });
+    assert.equal(asFile.status, 2);
+    assert.match(asFile.stderr, /cannot open repo root/);
   });
 
   it("reports a malformed agent frontmatter instead of crashing", () => {

@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadProtocol } from "../scripts/lib/protocol.mjs";
@@ -145,6 +146,20 @@ describe("audit trail validation", () => {
     assert.equal(messages.length, 2);
     assert.equal(messages[0].msg.type, "FEATURE_PLAN");
     assert.equal(messages[0].line, 1);
+  });
+});
+
+describe("CLI", () => {
+  it("exits 2 on missing files or unknown flags instead of treating flags as paths", () => {
+    const script = join(ROOT, "scripts", "validate-messages.mjs");
+    const none = spawnSync(process.execPath, [script], { encoding: "utf8" });
+    assert.equal(none.status, 2);
+    assert.match(none.stderr, /usage:/);
+
+    const flag = spawnSync(process.execPath, [script, "--help"], { encoding: "utf8" });
+    assert.equal(flag.status, 2);
+    assert.match(flag.stderr, /usage:/);
+    assert.doesNotMatch(flag.stderr, /cannot read file/);
   });
 });
 
