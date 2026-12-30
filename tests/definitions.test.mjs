@@ -42,6 +42,14 @@ describe("frontmatter parser", () => {
   it("returns null data when there is no frontmatter", () => {
     assert.equal(parseFrontmatter("# Just a heading\n").data, null);
   });
+
+  it("parses a file that starts with a UTF-8 BOM", () => {
+    const { data, body } = parseFrontmatter("\uFEFF---\ntitle: Hello\n---\n# Body\n");
+    assert.equal(data.title, "Hello");
+    assert.equal(body, "# Body\n");
+    const crlf = parseFrontmatter("\uFEFF---\r\ntitle: Hello\r\n---\r\n# Body\r\n");
+    assert.equal(crlf.data.title, "Hello");
+  });
 });
 
 describe("agent / skill lint", () => {

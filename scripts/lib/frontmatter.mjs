@@ -40,6 +40,8 @@ function scalar(raw) {
 
 /** @returns {{ data: Record<string, unknown> | null, body: string }} */
 export function parseFrontmatter(source) {
+  // Editors on Windows (and some HTTP clients) prefix UTF-8 files with U+FEFF.
+  if (source.charCodeAt(0) === 0xfeff) source = source.slice(1);
   const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/.exec(source);
   if (!m) return { data: null, body: source };
   const data = {};

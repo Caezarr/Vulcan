@@ -20,6 +20,8 @@ import { ENUMS, EXPERTS, SECURITY_BLOCK_THRESHOLD, loadProtocol } from "./lib/pr
 export function parseJsonl(text) {
   const messages = [];
   const errors = [];
+  // A UTF-8 BOM on the first line would otherwise make JSON.parse fail.
+  if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
   text.split(/\r?\n/).forEach((line, i) => {
     if (!line.trim()) return;
     try {

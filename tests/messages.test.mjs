@@ -138,6 +138,14 @@ describe("audit trail validation", () => {
     assert.equal(errors.length, 2);
     assert.match(errors[0], /^line 3:/);
   });
+
+  it("strips a leading UTF-8 BOM so the first record still parses", () => {
+    const { messages, errors } = parseJsonl('\uFEFF{"type":"FEATURE_PLAN","session":"s"}\n{"type":"SHIP_DONE"}\n');
+    assert.deepEqual(errors, []);
+    assert.equal(messages.length, 2);
+    assert.equal(messages[0].msg.type, "FEATURE_PLAN");
+    assert.equal(messages[0].line, 1);
+  });
 });
 
 describe("sample run", () => {
