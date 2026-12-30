@@ -74,6 +74,21 @@ describe("audit trail validation", () => {
     assert.match(errors.join(), /SHIP_DONE before review of: frontend/);
   });
 
+  it("flags SHIP_DONE when an assigned expert never reported IMPLEMENTATION_DONE", () => {
+    const errors = run(plan(), impl("backend"), review("backend"), review("frontend"), ship()).join("\n");
+    assert.match(errors, /review started before experts reported: frontend/);
+    assert.match(errors, /SHIP_DONE before implementation of: frontend/);
+  });
+
+  it("rejects non-array builder file lists instead of treating them as present", () => {
+    const bad = impl("backend");
+    bad.files_created = "oops.txt";
+    bad.files_modified = null;
+    const errors = run(plan(["backend"]), bad, review("backend"), ship()).join("\n");
+    assert.match(errors, /IMPLEMENTATION_DONE "files_created" must be an array of strings/);
+    assert.match(errors, /IMPLEMENTATION_DONE "files_modified" must be an array of strings/);
+  });
+
   it("flags anything logged after SHIP_DONE", () => {
     const errors = run(plan(["backend"]), impl("backend"), review("backend"), ship(), review("backend", "blocked"), ship());
     assert.equal(errors.length, 2);

@@ -5,8 +5,9 @@
 //   - one session per file; the run starts with FEATURE_PLAN, which assigns known experts
 //   - experts and reviewers only report for agents the Architect assigned
 //   - Phase 3 completes before Phase 4: all assigned experts report before any review
-//   - the gate held: SHIP_DONE only after every assigned expert was reviewed and
-//     no reviewer blocked and the security risk score stayed below 7
+//   - the gate held: SHIP_DONE only after every assigned expert reported and was
+//     reviewed, no reviewer blocked, and the security risk score stayed below 7
+//   - IMPLEMENTATION_DONE file lists are arrays of strings (not a lone path or null)
 //   - the trail is not empty and the file is readable (reported, never a crash)
 //   - SHIP_DONE is final: nothing (not even a second SHIP_DONE) may follow it
 //
@@ -83,6 +84,14 @@ export function validateMessages(entries, schemas) {
     if (msg.type === "SECURITY_RESULT" && (typeof msg.risk_score !== "number" || msg.risk_score < 0 || msg.risk_score > 10)) {
       at(line, "risk_score must be a number from 0 to 10");
     }
+    if (msg.type === "IMPLEMENTATION_DONE") {
+      for (const key of ["files_created", "files_modified"]) {
+        if (!(key in msg)) continue;
+        if (!Array.isArray(msg[key]) || msg[key].some((item) => typeof item !== "string")) {
+          at(line, `${msg.type} "${key}" must be an array of strings`);
+        }
+      }
+    }
   }
 
   // Sequencing and cross-message invariants.
@@ -139,6 +148,8 @@ export function validateMessages(entries, schemas) {
         }
         break;
       case "SHIP_DONE": {
+        const unimplemented = [...assigned].filter((a) => !implemented.has(a));
+        if (unimplemented.length) at(line, `SHIP_DONE before implementation of: ${unimplemented.join(", ")}`);
         const unreviewed = [...assigned].filter((a) => !reviewed.has(a));
         if (unreviewed.length) at(line, `SHIP_DONE before review of: ${unreviewed.join(", ")}`);
         const gate = gateDecision(reviews, security);
